@@ -1,15 +1,14 @@
 from pathlib import Path
 from typing import Union
 from pydub import AudioSegment
-from IPython.display import Markdown, display, update_display
-import tempfile
 import io
 
 
 def convert_to_mp3_flexStr(
     input_audio: Union[Path, io.BytesIO],
     out_dir: Path,
-    filename
+    filename,
+    exportit = True
 ) -> Path:
     """
     Converts audio to MP3.
@@ -37,9 +36,11 @@ def convert_to_mp3_flexStr(
             input_audio,
             format=Path(filename).suffix.replace(".", "")
         )
-
-    audio.export(str(mp3_path), format="mp3", bitrate="64k")
-    return mp3_path
+        
+    if exportit:
+        audio.export(str(mp3_path), format="mp3", bitrate="64k")
+        
+    return audio, mp3_path
 
 def convert_to_mp3(input_path: Path, out_dir: Path) -> Path:
     """
@@ -65,6 +66,24 @@ def split_audio_with_overlap(input_path, chunk_ms, overlap_ms):
         chunk = audio[i:i + chunk_ms]
         out = Path(input_path).with_suffix(f".part{i//step}.mp3")
         chunk.export(out, format="mp3")
+        chunks.append(out)
+
+    return chunks
+
+
+def split_audio_buffer_with_overlap(audio_buffer, chunk_ms, overlap_ms):
+    """Split an MP3 buffer into overlapping chunk buffers using the same algorithm."""
+    audio_buffer.seek(0)
+    audio = AudioSegment.from_file(audio_buffer, format="mp3")
+    chunks = []
+    step = chunk_ms - overlap_ms
+
+    for i in range(0, len(audio), step):
+        chunk = audio[i:i + chunk_ms]
+        out = io.BytesIO()
+        chunk.export(out, format="mp3")
+        out.seek(0)
+        out.name = f"audio.part{i // step}.mp3"
         chunks.append(out)
 
     return chunks
